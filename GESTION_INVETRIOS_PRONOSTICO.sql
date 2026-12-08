@@ -1,5 +1,6 @@
 PRAGMA foreign_keys = ON;
 
+
 CREATE TABLE PROVEEDORES (
     proveedor_id INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre_proveedor TEXT NOT NULL UNIQUE,
@@ -160,7 +161,7 @@ DROP TABLE IF EXISTS PROVEEDORES;
 -- CONSULTAS BASICAS (15) --
 -- ======================
 
-
+-- Consulta 1 
 SELECT p.sku, p.nombre_producto, p.stock_actual, p.punto_reorden,
     pr.nombre_proveedor, pr.tiempo_entrega_dias AS lead_time,
     (p.punto_reorden * 2 - p.stock_actual) AS pedido_sugerido
@@ -170,6 +171,7 @@ WHERE p.stock_actual <= p.punto_reorden
 ORDER BY p.stock_actual ASC;
 
 
+-- Consulta 2 
 SELECT p.sku, p.nombre_producto, mp.nombre_modelo,
     pd.fecha_generacion, pd.fecha_horizonte, pd.demanda_predicha,
     ROUND(pd.confianza * 100.0, 1) AS confianza_pct
@@ -180,6 +182,7 @@ WHERE mp.estado = 'ACTIVO'
 ORDER BY pd.fecha_horizonte DESC, pd.confianza DESC;
 
 
+-- Consulta 3
 SELECT p.sku, mp.nombre_modelo, pd.fecha_horizonte,
     pd.demanda_predicha, hd.unidades_vendidas AS demanda_real,
     ROUND(ABS(pd.demanda_predicha - hd.unidades_vendidas), 2) AS error_abs,
@@ -191,7 +194,7 @@ JOIN MODELOS_PREDICTIVOS mp ON pd.modelo_id = mp.modelo_id
 ORDER BY mape_pct ASC;
 
 
-
+-- Consulta 4
 SELECT mp.nombre_modelo, mp.tipo_modelo, mm.fecha_evaluacion,
        mm.mae, mm.rmse, ROUND(mm.mape * 100.0, 2) AS mape_pct, mm.r2_score
 FROM METRICAS_MODELOS mm
@@ -201,6 +204,7 @@ WHERE mm.fecha_evaluacion = (
 ORDER BY mm.rmse ASC;
 
 
+-- Consulta 5 
 SELECT categoria,
     COUNT(*) AS total_skus,
     SUM(stock_actual) AS unidades_totales,
@@ -211,6 +215,7 @@ GROUP BY categoria
 ORDER BY valor_costo DESC;
 
 
+-- Consulta 6 
 SELECT p.sku, p.nombre_producto, p.stock_actual,
     pd.fecha_horizonte, pd.demanda_predicha,
     ROUND(p.stock_actual - pd.demanda_predicha, 2) AS balance_proyectado,
@@ -222,6 +227,7 @@ WHERE pd.fecha_horizonte > '2026-11-26'
 ORDER BY balance_proyectado ASC;
 
 
+-- Consulta 7
 SELECT mp.nombre_modelo, mm.fecha_evaluacion, mm.mae, mm.rmse, mm.r2_score
 FROM METRICAS_MODELOS mm
 JOIN MODELOS_PREDICTIVOS mp ON mm.modelo_id = mp.modelo_id
@@ -229,6 +235,7 @@ WHERE mp.estado = 'ACTIVO'
 ORDER BY mp.nombre_modelo, mm.fecha_evaluacion ASC;
 
 
+-- Consulta 8 
 SELECT tipo_movimiento,
     COUNT(*) AS total_operaciones,
     SUM(cantidad) AS unidades_movidas,
@@ -239,6 +246,7 @@ GROUP BY tipo_movimiento
 ORDER BY unidades_movidas DESC;
 
 
+-- Consulta 9 
 SELECT p.sku, p.nombre_producto,
     COUNT(hd.historico_id) AS dias_registrados,
     SUM(hd.unidades_vendidas) AS demanda_acumulada,
@@ -250,6 +258,7 @@ GROUP BY p.producto_id, p.sku, p.nombre_producto
 ORDER BY ingresos_totales DESC;
 
 
+|-- Consulta 10
 WITH Ventas AS (
     SELECT p.sku, p.nombre_producto, SUM(hd.ingreso_total) AS ingreso
     FROM HISTORICO_DEMANDA hd
@@ -265,6 +274,7 @@ FROM Ventas
 ORDER BY ingreso DESC;
 
 
+-- Consulta 11
 SELECT p.categoria, mp.nombre_modelo,
     COUNT(pd.pronostico_id) AS pronosticos,
     ROUND(AVG(pd.demanda_predicha), 2) AS demanda_media,
@@ -276,6 +286,7 @@ GROUP BY p.categoria, mp.nombre_modelo
 ORDER BY p.categoria, confianza_media_pct DESC;
 
 
+-- Consulta 12
 SELECT p.categoria,
     COUNT(DISTINCT p.producto_id) AS total_productos,
     COUNT(DISTINCT pd.producto_id) AS productos_pronosticados,
@@ -286,17 +297,19 @@ GROUP BY p.categoria
 ORDER BY cobertura_pct DESC;
 
 
+-- Consulta 13
 SELECT p.sku, mp.nombre_modelo, pd.fecha_horizonte,
     pd.demanda_predicha, hd.unidades_vendidas AS real,
     ROUND((ABS(pd.demanda_predicha - hd.unidades_vendidas) / hd.unidades_vendidas) * 100.0, 2) AS error_pct
 FROM PRONOSTICOS_DEMANDA pd
 JOIN PRODUCTOS p ON pd.producto_id = p.producto_id
 JOIN MODELOS_PREDICTIVOS mp ON pd.modelo_id = mp.modelo_id
-LEFT JOIN HISTORICO_DEMANDA hd ON pd.producto_id = hd.producto_id AND pd.fecha_horizonte = hd.fecha
+JOIN HISTORICO_DEMANDA hd ON pd.producto_id = hd.producto_id AND pd.fecha_horizonte = hd.fecha
 ORDER BY error_pct DESC
 LIMIT 3;
 
 
+-- Consulta 14
 SELECT pr.nombre_proveedor, pr.tiempo_entrega_dias AS lead_time,
     COUNT(p.producto_id) AS skus_suministrados,
     SUM(CASE WHEN p.stock_actual <= p.punto_reorden THEN 1 ELSE 0 END) AS skus_en_alerta
@@ -306,6 +319,7 @@ GROUP BY pr.proveedor_id, pr.nombre_proveedor, pr.tiempo_entrega_dias
 ORDER BY skus_en_alerta DESC, pr.tiempo_entrega_dias DESC;
 
 
+-- Consulta 15
 SELECT (SELECT COUNT(*) FROM PRODUCTOS) AS total_productos,
     (SELECT SUM(stock_actual) FROM PRODUCTOS) AS unidades_en_stock,
     (SELECT ROUND(SUM(stock_actual * costo_unitario), 2) FROM PRODUCTOS) AS valor_inventario,
@@ -369,7 +383,7 @@ SELECT mp.modelo_id, mp.nombre_modelo, mp.tipo_modelo, mp.estado,
     COUNT(DISTINCT pd.pronostico_id) AS total_pronosticos,
     ROUND(AVG(pd.confianza) * 100.0, 2) AS confianza_promedio_pct,
     ROUND(MIN(mm.mape) * 100.0, 2) AS mejor_mape_pct
-FROM MODELOS_PRONOSTICO mp
+FROM MODELOS_PREDICTIVOS mp
 LEFT JOIN PRONOSTICOS_DEMANDA pd ON mp.modelo_id = pd.modelo_id
 LEFT JOIN METRICAS_MODELOS mm ON mp.modelo_id = mm.modelo_id
 GROUP BY mp.modelo_id, mp.nombre_modelo, mp.tipo_modelo, mp.estado;
@@ -413,7 +427,7 @@ BEFORE INSERT ON PRONOSTICOS_DEMANDA
 FOR EACH ROW
 BEGIN
     SELECT CASE
-        WHEN (SELECT estado FROM MODELOS_PRONOSTICO WHERE modelo_id = NEW.modelo_id) != 'ACTIVO'
+        WHEN (SELECT estado FROM MODELOS_PREDICTIVOS WHERE modelo_id = NEW.modelo_id) != 'ACTIVO'
         THEN RAISE(ABORT, 'Error: El modelo predictivo no está en estado ACTIVO')
     END;
     SELECT CASE
@@ -440,7 +454,7 @@ COMMIT;
 
 -- COMMIT 3: Promoción de modelo y registro de métricas
 BEGIN TRANSACTION;
-UPDATE MODELOS_PRONOSTICO SET estado = 'ACTIVO' WHERE modelo_id = 4;
+UPDATE MODELOS_PREDICTIVOS SET estado = 'ACTIVO' WHERE modelo_id = 4;
 INSERT INTO METRICAS_MODELOS (modelo_id, fecha_evaluacion, mae, rmse, mape, r2_score)
 VALUES (4, '2026-11-29', 3.45, 4.30, 0.058, 0.902);
 COMMIT;
@@ -452,14 +466,14 @@ COMMIT;
 -- Error 1: Venta mayor al stock disponible
 BEGIN TRANSACTION;
 INSERT INTO MOVIMIENTOS_INVENTARIO (producto_id, tipo_movimiento, cantidad, referencia) VALUES (7, 'SALIDA', 500, 'FAC-ERR');
-
+ROLLBACK;
 
 
 -- Error 2: Pronóstico con fecha horizonte anterior a generación 
 BEGIN TRANSACTION;
 INSERT INTO PRONOSTICOS_DEMANDA (modelo_id, producto_id, fecha_generacion, fecha_horizonte, demanda_predicha, intervalo_inferior, intervalo_superior, confianza)
 VALUES (1, 1, '2026-11-28', '2026-11-20', 15.0, 12.0, 18.0, 0.90);
-
+ROLLBACK;
 
 
 
@@ -473,7 +487,7 @@ SELECT pd.pronostico_id, p.sku, mp.nombre_modelo, pd.fecha_horizonte,
        pd.demanda_predicha, ROUND(pd.confianza * 100.0, 1) AS confianza_pct
 FROM PRONOSTICOS_DEMANDA pd
 JOIN PRODUCTOS p ON pd.producto_id = p.producto_id
-JOIN MODELOS_PRONOSTICO mp ON pd.modelo_id = mp.modelo_id
+JOIN MODELOS_PREDICTIVOS mp ON pd.modelo_id = mp.modelo_id
 ORDER BY pd.pronostico_id DESC LIMIT 5;
 
 
